@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1120" />
   <title>XLB 바코드 재고 스캐너</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
@@ -15,6 +18,8 @@
       --muted: #94a3b8;
       --accent: #22c55e;
       --accent-dark: #16a34a;
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.16);
       --warn: #f59e0b;
       --danger: #ef4444;
       --blue: #3b82f6;
@@ -29,7 +34,7 @@
       flex-direction: column;
     }
     header {
-      padding: 12px 16px;
+      padding: 12px 14px;
       background: #0b1120;
       border-bottom: 1px solid var(--card-border);
       display: flex;
@@ -42,15 +47,17 @@
       align-items: center;
       gap: 8px;
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
+      min-width: 0;
     }
     .badge {
-      font-size: 12px;
+      font-size: 11px;
       padding: 3px 8px;
       border-radius: 999px;
       background: rgba(34, 197, 94, 0.15);
       color: #4ade80;
       font-weight: 600;
+      white-space: nowrap;
     }
     .badge.empty {
       background: rgba(245, 158, 11, 0.15);
@@ -59,6 +66,7 @@
     .header-actions {
       display: flex;
       gap: 6px;
+      flex-shrink: 0;
     }
     button.icon-btn {
       background: var(--card);
@@ -120,9 +128,7 @@
       height: 100%;
       object-fit: cover;
     }
-    #reader {
-      width: 100%;
-    }
+    #reader { width: 100%; }
     .scan-guide {
       position: absolute;
       inset: 0;
@@ -185,6 +191,32 @@
       border-color: var(--accent);
       color: #4ade80;
     }
+    .export-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .export-btn {
+      flex: 1;
+      background: var(--sky-bg);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .reset-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .search-row {
       display: flex;
       gap: 8px;
@@ -220,18 +252,42 @@
       gap: 10px;
       animation: popIn 0.16s ease-out;
     }
-    .result-card.not-found {
-      border-color: var(--warn);
+    .result-card.checked {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
     }
+    .result-card.not-found { border-color: var(--warn); }
     @keyframes popIn {
       from { transform: scale(0.98); opacity: 0.5; }
       to { transform: scale(1); opacity: 1; }
+    }
+    .result-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
     }
     .result-title {
       font-size: 17px;
       font-weight: 700;
       line-height: 1.35;
       word-break: keep-all;
+    }
+    .sky-pill {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--sky-bg);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      cursor: pointer;
+    }
+    .sky-pill.off {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+      border-color: var(--card-border);
     }
     .price-row {
       display: flex;
@@ -262,8 +318,9 @@
       border-top: 1px solid var(--card-border);
       padding-top: 10px;
       display: flex;
-      flex-direction: column;
-      gap: 4px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
     .history-sec {
       display: flex;
@@ -293,6 +350,9 @@
       gap: 10px;
       cursor: pointer;
     }
+    .history-item.checked {
+      border-left: 4px solid var(--sky);
+    }
     .history-item .name {
       font-size: 13px;
       font-weight: 600;
@@ -317,28 +377,26 @@
 <body>
   <header>
     <div class="brand">
-      <span>📦 XLB 바코드 스캐너</span>
+      <span>📦 XLB 스캐너</span>
       <span id="dbBadge" class="badge empty">데이터 없음</span>
     </div>
     <div class="header-actions">
       <button id="uploadBtn" class="icon-btn" type="button">엑셀 변경</button>
-      <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+      <input id="excelInput" type="file" accept=".xlsx,.xls" class="hidden" />
     </div>
   </header>
 
   <main>
-    <!-- 최초 엑셀 로드 화면 -->
     <section id="setupSection" class="setup-card">
       <h2>재고 엑셀을 한 번만 불러오세요</h2>
       <p>
         폰에 있는 <b>26년도 리퍼XLB재고리스트</b> 엑셀 파일을 선택하면<br/>
         브라우저 안에 안전하게 저장되어 다음부터는 바로 스캔됩니다.<br/>
-        (데이터는 외부 서버로 전송되지 않습니다)
+        스캔한 상품은 자동으로 하늘색 체크되며 엑셀로 저장할 수 있습니다.
       </p>
       <button id="setupUploadBtn" class="primary-btn" type="button">📂 엑셀 파일 선택하기</button>
     </section>
 
-    <!-- 스캐너 영역 -->
     <section id="scannerSection" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
       <div class="scanner-box">
         <video id="camVideo" playsinline muted class="hidden"></video>
@@ -354,20 +412,23 @@
         <button id="torchBtn" type="button" class="hidden">🔦 플래시</button>
       </div>
 
+      <div class="export-bar">
+        <button id="exportExcelBtn" class="export-btn" type="button">🩵 하늘색 엑셀 저장 (0건)</button>
+        <button id="resetCheckBtn" class="reset-btn" type="button">체크 초기화</button>
+      </div>
+
       <div class="search-row">
         <input id="manualInput" type="text" placeholder="바코드 끝 4자리 또는 상품명 검색 (예: 3779)" />
         <button id="manualBtn" type="button">검색</button>
       </div>
     </section>
 
-    <!-- 결과 표시 영역 -->
     <section id="resultArea"></section>
 
-    <!-- 최근 스캔 기록 -->
     <section id="historySection" class="history-sec hidden">
       <div class="history-head">
         <span>최근 조회 내역</span>
-        <button id="clearHistoryBtn" class="icon-btn" type="button">지우기</button>
+        <button id="clearHistoryBtn" class="icon-btn" type="button">목록 지우기</button>
       </div>
       <div id="historyList" class="history-list"></div>
     </section>
@@ -376,10 +437,13 @@
   <script>
     const DB_NAME = "xlb_scanner_db";
     const STORE_NAME = "inventory";
-    const DB_KEY = "items_v1";
+    const KEY_ITEMS = "items_v1";
+    const KEY_RAW = "raw_xlsx_v1";
+    const KEY_CHECKED = "checked_v1";
 
     let items = [];
     let barcodeMap = new Map();
+    let checkedSet = new Set();
     let history = [];
     let isScanning = false;
     let mediaStream = null;
@@ -390,6 +454,7 @@
     let lastCode = "";
     let lastCodeAt = 0;
     let rafId = null;
+    let resetArmed = false;
 
     const $ = (id) => document.getElementById(id);
 
@@ -397,31 +462,39 @@
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = () => {
-          req.result.createObjectStore(STORE_NAME);
+          if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+            req.result.createObjectStore(STORE_NAME);
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     }
 
-    async function saveItemsToIDB(data) {
+    async function idbPut(key, val) {
       const db = await openIDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(data, DB_KEY);
+        tx.objectStore(STORE_NAME).put(val, key);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
     }
 
-    async function loadItemsFromIDB() {
+    async function idbGet(key) {
       const db = await openIDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).get(DB_KEY);
-        req.onsuccess = () => resolve(req.result || null);
+        const req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = () => resolve(req.result ?? null);
         req.onerror = () => reject(req.error);
       });
+    }
+
+    function updateBadges() {
+      $("dbBadge").textContent = `${items.length.toLocaleString()}건 · 🩵${checkedSet.size}`;
+      $("dbBadge").classList.remove("empty");
+      $("exportExcelBtn").textContent = `🩵 하늘색 엑셀 저장 (${checkedSet.size}건)`;
     }
 
     function buildIndex(list) {
@@ -433,8 +506,7 @@
         if (!barcodeMap.has(code)) barcodeMap.set(code, []);
         barcodeMap.get(code).push(it);
       }
-      $("dbBadge").textContent = `${items.length.toLocaleString()}건 로드됨`;
-      $("dbBadge").classList.remove("empty");
+      updateBadges();
     }
 
     function parseWorkbook(buf) {
@@ -490,12 +562,87 @@
         const buf = await file.arrayBuffer();
         const parsed = parseWorkbook(buf);
         if (!parsed.length) throw new Error("품목이 비어 있습니다.");
-        await saveItemsToIDB(parsed);
+        await idbPut(KEY_RAW, buf);
+        await idbPut(KEY_ITEMS, parsed);
         buildIndex(parsed);
         showScannerUI();
         startCamera();
       } catch (e) {
-        alert("엑셀 읽기 오류: " + e.message);
+        $("scanStatus").textContent = "엑셀 읽기 실패: " + e.message;
+      }
+    }
+
+    async function setChecked(barcode, val) {
+      const code = String(barcode || "").trim();
+      if (!code) return;
+      if (val) checkedSet.add(code);
+      else checkedSet.delete(code);
+      await idbPut(KEY_CHECKED, Array.from(checkedSet));
+      updateBadges();
+    }
+
+    async function exportColoredExcel() {
+      if (!checkedSet.size) {
+        $("scanStatus").textContent = "아직 하늘색 체크된 상품이 없습니다";
+        return;
+      }
+      const rawBuf = await idbGet(KEY_RAW);
+      if (!rawBuf) {
+        $("scanStatus").textContent = "원본 엑셀을 다시 한 번 불러와 주세요";
+        return;
+      }
+      $("exportExcelBtn").textContent = "저장 중...";
+      try {
+        const wb = XLSX.read(rawBuf, { type: "array", cellStyles: true });
+        const skyFill = { patternType: "solid", fgColor: { rgb: "B3E5FC" } };
+        let coloredCount = 0;
+
+        for (const sheetName of wb.SheetNames) {
+          const ws = wb.Sheets[sheetName];
+          if (!ws || !ws["!ref"]) continue;
+          const range = XLSX.utils.decode_range(ws["!ref"]);
+
+          let headerRow = -1;
+          let cBarcode = -1;
+          let cDesc = -1;
+
+          for (let r = range.s.r; r <= Math.min(range.s.r + 10, range.e.r); r++) {
+            for (let c = range.s.c; c <= range.e.c; c++) {
+              const addr = XLSX.utils.encode_cell({ r, c });
+              const val = ws[addr] ? String(ws[addr].v).trim().toUpperCase() : "";
+              if (val === "BARCODE") cBarcode = c;
+              if (val === "DESCRIPTION") cDesc = c;
+            }
+            if (cBarcode >= 0 && cDesc >= 0) {
+              headerRow = r;
+              break;
+            }
+            cBarcode = -1;
+            cDesc = -1;
+          }
+
+          if (headerRow < 0) continue;
+
+          for (let r = headerRow + 1; r <= range.e.r; r++) {
+            const bAddr = XLSX.utils.encode_cell({ r, c: cBarcode });
+            const code = ws[bAddr] ? String(ws[bAddr].v).trim() : "";
+            if (code && checkedSet.has(code)) {
+              const dAddr = XLSX.utils.encode_cell({ r, c: cDesc });
+              if (ws[dAddr]) {
+                ws[dAddr].s = Object.assign({}, ws[dAddr].s || {}, { fill: skyFill });
+                coloredCount++;
+              }
+            }
+          }
+        }
+
+        const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+        XLSX.writeFile(wb, `리퍼XLB재고_체크완료_${today}.xlsx`);
+        $("scanStatus").textContent = `하늘색 저장 완료 (${coloredCount}셀 칠함)`;
+      } catch (e) {
+        $("scanStatus").textContent = "엑셀 저장 오류: " + e.message;
+      } finally {
+        updateBadges();
       }
     }
 
@@ -537,22 +684,34 @@
       const first = matches[0];
       const price = first.unitPrice || first.salesPrice;
       const vatIncl = Math.round(price * 1.1);
+      const isChecked = checkedSet.has(first.barcode);
 
       let extraHtml = "";
       if (matches.length > 1) {
-        extraHtml = matches.slice(1, 8).map((m) => {
+        extraHtml = matches.slice(1, 25).map((m) => {
           const p = m.unitPrice || m.salesPrice;
+          const mChecked = checkedSet.has(m.barcode);
           return `
             <div class="multi-item">
-              <div style="font-size:14px;font-weight:700;">${escapeHtml(m.desc)}</div>
-              <div style="font-size:13px;color:#4ade80;font-weight:700;">${fmtWon(p)} <span style="color:#94a3b8;font-weight:400;">(VAT포함 ${fmtWon(Math.round(p*1.1))} · ${escapeHtml(m.lot)} · ${escapeHtml(m.barcode)})</span></div>
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:700;">${escapeHtml(m.desc)}</div>
+                <div style="font-size:12px;color:#4ade80;font-weight:700;">${fmtWon(p)} <span style="color:#94a3b8;font-weight:400;">(${escapeHtml(m.lot)} · ${escapeHtml(m.barcode)})</span></div>
+              </div>
+              <button class="sky-pill ${mChecked ? "" : "off"}" data-toggle-code="${escapeHtml(m.barcode)}" type="button">
+                ${mChecked ? "🩵 확인됨" : "체크"}
+              </button>
             </div>`;
         }).join("");
       }
 
       area.innerHTML = `
-        <div class="result-card">
-          <div class="result-title">${escapeHtml(first.desc)}</div>
+        <div class="result-card ${isChecked ? "checked" : ""}">
+          <div class="result-top">
+            <div class="result-title">${escapeHtml(first.desc)}</div>
+            <button class="sky-pill ${isChecked ? "" : "off"}" data-toggle-code="${escapeHtml(first.barcode)}" type="button">
+              ${isChecked ? "🩵 확인됨" : "체크하기"}
+            </button>
+          </div>
           <div class="price-row">
             <span class="price-main">${fmtWon(price)}</span>
             <span class="price-vat">VAT 별도 · 포함 ${fmtWon(vatIncl)}</span>
@@ -566,16 +725,28 @@
           ${extraHtml}
         </div>`;
 
+      area.querySelectorAll("[data-toggle-code]").forEach((btn) => {
+        btn.onclick = async () => {
+          const code = btn.getAttribute("data-toggle-code");
+          await setChecked(code, !checkedSet.has(code));
+          renderMatches(matches, queryLabel, false);
+          renderHistory();
+        };
+      });
+
       addHistory(first);
     }
 
-    function addHistory(item) {
-      history = [item, ...history.filter((h) => h.barcode !== item.barcode)].slice(0, 15);
+    function renderHistory() {
+      if (!history.length) {
+        $("historySection").classList.add("hidden");
+        return;
+      }
       $("historySection").classList.remove("hidden");
       $("historyList").innerHTML = history.map((h, i) => `
-        <div class="history-item" data-idx="${i}">
+        <div class="history-item ${checkedSet.has(h.barcode) ? "checked" : ""}" data-idx="${i}">
           <div style="min-width:0;">
-            <div class="name">${escapeHtml(h.desc)}</div>
+            <div class="name">${checkedSet.has(h.barcode) ? "🩵 " : ""}${escapeHtml(h.desc)}</div>
             <div class="sub">${escapeHtml(h.barcode)} · ${escapeHtml(h.lot)}</div>
           </div>
           <div class="val">${fmtWon(h.unitPrice || h.salesPrice)}</div>
@@ -588,13 +759,18 @@
       });
     }
 
+    function addHistory(item) {
+      history = [item, ...history.filter((h) => h.barcode !== item.barcode)].slice(0, 15);
+      renderHistory();
+    }
+
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[c]));
     }
 
-    function onBarcodeDetected(raw) {
+    async function onBarcodeDetected(raw) {
       const code = String(raw || "").trim();
       if (!code) return;
       const now = Date.now();
@@ -604,10 +780,10 @@
       if (exact) {
         lastCode = code;
         lastCodeAt = now;
-        $("scanStatus").textContent = `인식됨: ${code}`;
+        await setChecked(code, true);
+        $("scanStatus").textContent = `🩵 확인됨: ${code}`;
         renderMatches(exact, code, true);
       } else {
-        // 오른쪽 Q코드 등은 조용히 상태만 표시하고 스캔 계속
         $("scanStatus").textContent = `인식 중 (${code} - 미등록)`;
       }
     }
@@ -665,7 +841,6 @@
         }
       }
 
-      // Fallback: html5-qrcode
       try {
         $("camVideo").classList.add("hidden");
         $("reader").classList.remove("hidden");
@@ -720,6 +895,26 @@
     $("uploadBtn").onclick = () => $("excelInput").click();
     $("setupUploadBtn").onclick = () => $("excelInput").click();
     $("excelInput").onchange = (e) => handleFile(e.target.files[0]);
+    $("exportExcelBtn").onclick = exportColoredExcel;
+
+    $("resetCheckBtn").onclick = async () => {
+      if (!resetArmed) {
+        resetArmed = true;
+        $("resetCheckBtn").textContent = "한 번 더 누르면 초기화";
+        setTimeout(() => {
+          resetArmed = false;
+          $("resetCheckBtn").textContent = "체크 초기화";
+        }, 3000);
+        return;
+      }
+      resetArmed = false;
+      $("resetCheckBtn").textContent = "체크 초기화";
+      checkedSet.clear();
+      await idbPut(KEY_CHECKED, []);
+      updateBadges();
+      renderHistory();
+      $("scanStatus").textContent = "체크 내역이 초기화되었습니다";
+    };
 
     $("toggleCamBtn").onclick = () => {
       if (isScanning) {
@@ -745,19 +940,17 @@
     $("manualInput").onkeydown = (e) => { if (e.key === "Enter") manualSearch(); };
     $("clearHistoryBtn").onclick = () => {
       history = [];
-      $("historyList").innerHTML = "";
-      $("historySection").classList.add("hidden");
+      renderHistory();
     };
 
-
     (async function init() {
-      const saved = await loadItemsFromIDB();
+      const savedChecked = await idbGet(KEY_CHECKED);
+      if (Array.isArray(savedChecked)) {
+        checkedSet = new Set(savedChecked);
+      }
+      const saved = await idbGet(KEY_ITEMS);
       if (saved && saved.length) {
         buildIndex(saved);
-        showScannerUI();
-        startCamera();
-      } else if (typeof EMBEDDED_ITEMS !== "undefined" && EMBEDDED_ITEMS.length) {
-        buildIndex(EMBEDDED_ITEMS);
         showScannerUI();
         startCamera();
       }
