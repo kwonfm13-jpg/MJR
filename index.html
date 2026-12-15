@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>XLB 바코드 재고 스캐너</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-dark: #16a34a;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 16px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      font-weight: 600;
+    }
+    .badge.empty {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+    button.icon-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    main {
+      flex: 1;
+      padding: 12px 14px 28px;
+      max-width: 600px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .setup-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 24px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .setup-card h2 { font-size: 18px; }
+    .setup-card p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .primary-btn {
+      background: var(--accent);
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+    }
+    .primary-btn:active { background: var(--accent-dark); }
+    .scanner-box {
+      position: relative;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video#camVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #reader {
+      width: 100%;
+    }
+    .scan-guide {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .scan-frame {
+      width: 78%;
+      height: 44%;
+      border: 2px solid rgba(74, 222, 128, 0.85);
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+      position: relative;
+    }
+    .scan-line {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      height: 2px;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+      animation: scanMove 2s ease-in-out infinite;
+    }
+    @keyframes scanMove {
+      0%, 100% { top: 15%; }
+      50% { top: 82%; }
+    }
+    .scan-status {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.82);
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .cam-controls {
+      display: flex;
+      gap: 8px;
+    }
+    .cam-controls button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cam-controls button.active {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: var(--accent);
+      color: #4ade80;
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+    .search-row input {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .search-row input:focus { border-color: var(--blue); }
+    .search-row button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 0 16px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .result-card {
+      background: var(--card);
+      border: 2px solid var(--accent);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: popIn 0.16s ease-out;
+    }
+    .result-card.not-found {
+      border-color: var(--warn);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.98); opacity: 0.5; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .result-title {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.35;
+      word-break: keep-all;
+    }
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .price-main {
+      font-size: 26px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+    .price-vat {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--card-border);
+      padding-top: 10px;
+    }
+    .meta-grid span b { color: var(--text); font-weight: 600; }
+    .multi-item {
+      border-top: 1px solid var(--card-border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .history-sec {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .history-item {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .history-item .name {
+      font-size: 13px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .history-item .sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .history-item .val {
+      font-size: 14px;
+      font-weight: 700;
+      color: #4ade80;
+      white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>📦 XLB 바코드 스캐너</span>
+      <span id="dbBadge" class="badge empty">데이터 없음</span>
+    </div>
+    <div class="header-actions">
+      <button id="uploadBtn" class="icon-btn" type="button">엑셀 변경</button>
+      <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+    </div>
+  </header>
+
+  <main>
+    <!-- 최초 엑셀 로드 화면 -->
+    <section id="setupSection" class="setup-card">
+      <h2>재고 엑셀을 한 번만 불러오세요</h2>
+      <p>
+        폰에 있는 <b>26년도 리퍼XLB재고리스트</b> 엑셀 파일을 선택하면<br/>
+        브라우저 안에 안전하게 저장되어 다음부터는 바로 스캔됩니다.<br/>
+        (데이터는 외부 서버로 전송되지 않습니다)
+      </p>
+      <button id="setupUploadBtn" class="primary-btn" type="button">📂 엑셀 파일 선택하기</button>
+    </section>
+
+    <!-- 스캐너 영역 -->
+    <section id="scannerSection" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="scanner-box">
+        <video id="camVideo" playsinline muted class="hidden"></video>
+        <div id="reader" class="hidden"></div>
+        <div id="scanGuide" class="scan-guide">
+          <div class="scan-frame"><div class="scan-line"></div></div>
+          <div id="scanStatus" class="scan-status">카메라 시작 대기 중...</div>
+        </div>
+      </div>
+
+      <div class="cam-controls">
+        <button id="toggleCamBtn" class="active" type="button">📷 스캔 일시정지</button>
+        <button id="torchBtn" type="button" class="hidden">🔦 플래시</button>
+      </div>
+
+      <div class="search-row">
+        <input id="manualInput" type="text" placeholder="바코드 끝 4자리 또는 상품명 검색 (예: 3779)" />
+        <button id="manualBtn" type="button">검색</button>
+      </div>
+    </section>
+
+    <!-- 결과 표시 영역 -->
+    <section id="resultArea"></section>
+
+    <!-- 최근 스캔 기록 -->
+    <section id="historySection" class="history-sec hidden">
+      <div class="history-head">
+        <span>최근 조회 내역</span>
+        <button id="clearHistoryBtn" class="icon-btn" type="button">지우기</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <script>
+    const DB_NAME = "xlb_scanner_db";
+    const STORE_NAME = "inventory";
+    const DB_KEY = "items_v1";
+
+    let items = [];
+    let barcodeMap = new Map();
+    let history = [];
+    let isScanning = false;
+    let mediaStream = null;
+    let videoTrack = null;
+    let torchOn = false;
+    let detector = null;
+    let html5Qr = null;
+    let lastCode = "";
+    let lastCodeAt = 0;
+    let rafId = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          req.result.createObjectStore(STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveItemsToIDB(data) {
+      const db = await openIDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(data, DB_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadItemsFromIDB() {
+      const db = await openIDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(DB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function buildIndex(list) {
+      items = list;
+      barcodeMap = new Map();
+      for (const it of items) {
+        const code = String(it.barcode || "").trim();
+        if (!code) continue;
+        if (!barcodeMap.has(code)) barcodeMap.set(code, []);
+        barcodeMap.get(code).push(it);
+      }
+      $("dbBadge").textContent = `${items.length.toLocaleString()}건 로드됨`;
+      $("dbBadge").classList.remove("empty");
+    }
+
+    function parseWorkbook(buf) {
+      const wb = XLSX.read(buf, { type: "array" });
+      const sheetName = wb.SheetNames.includes("Original") ? "Original" : wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(10, rows.length); i++) {
+        const rowStr = rows[i].map((v) => String(v).trim().toUpperCase());
+        if (rowStr.includes("BARCODE") && rowStr.includes("DESCRIPTION")) {
+          headerIdx = i;
+          break;
+        }
+      }
+      if (headerIdx === -1) throw new Error("BARCODE / DESCRIPTION 헤더를 찾지 못했습니다.");
+
+      const headers = rows[headerIdx].map((v) => String(v).trim());
+      const idx = (name) => headers.findIndex((h) => h.toLowerCase() === name.toLowerCase());
+
+      const cBarcode = idx("BARCODE");
+      const cDesc = idx("DESCRIPTION");
+      const cLot = idx("LOT_FULL_NAME_Original");
+      const cQty = idx("QUANTITY");
+      const cUnit = idx("Unit_Sales_Price (VAT X)");
+      const cSales = idx("Sales_Price (VAT X)");
+      const cCate = idx("CATE5");
+
+      const out = [];
+      for (let r = headerIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        const barcode = String(row[cBarcode] ?? "").trim();
+        const desc = String(row[cDesc] ?? "").trim();
+        if (!barcode && !desc) continue;
+        out.push({
+          barcode,
+          desc,
+          lot: cLot >= 0 ? String(row[cLot] ?? "").trim() : "",
+          qty: cQty >= 0 ? Number(row[cQty] || 1) : 1,
+          unitPrice: cUnit >= 0 ? Number(row[cUnit] || 0) : 0,
+          salesPrice: cSales >= 0 ? Number(row[cSales] || 0) : 0,
+          cate: cCate >= 0 ? String(row[cCate] ?? "").trim() : ""
+        });
+      }
+      return out;
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      $("scanStatus").textContent = "엑셀 읽는 중...";
+      try {
+        const buf = await file.arrayBuffer();
+        const parsed = parseWorkbook(buf);
+        if (!parsed.length) throw new Error("품목이 비어 있습니다.");
+        await saveItemsToIDB(parsed);
+        buildIndex(parsed);
+        showScannerUI();
+        startCamera();
+      } catch (e) {
+        alert("엑셀 읽기 오류: " + e.message);
+      }
+    }
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 1320;
+        gain.gain.value = 0.15;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 90);
+      } catch (_) {}
+      if (navigator.vibrate) navigator.vibrate(70);
+    }
+
+    function fmtWon(n) {
+      return Number(n || 0).toLocaleString("ko-KR") + "원";
+    }
+
+    function renderMatches(matches, queryLabel, isScan = false) {
+      const area = $("resultArea");
+      if (!matches || matches.length === 0) {
+        area.innerHTML = `
+          <div class="result-card not-found">
+            <div class="result-title">엑셀에 없는 바코드/검색어</div>
+            <div class="meta-grid">
+              <span>코드: <b>${escapeHtml(queryLabel)}</b></span>
+              <span>상태: <b>미등록</b></span>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (isScan) beep();
+      const first = matches[0];
+      const price = first.unitPrice || first.salesPrice;
+      const vatIncl = Math.round(price * 1.1);
+
+      let extraHtml = "";
+      if (matches.length > 1) {
+        extraHtml = matches.slice(1, 8).map((m) => {
+          const p = m.unitPrice || m.salesPrice;
+          return `
+            <div class="multi-item">
+              <div style="font-size:14px;font-weight:700;">${escapeHtml(m.desc)}</div>
+              <div style="font-size:13px;color:#4ade80;font-weight:700;">${fmtWon(p)} <span style="color:#94a3b8;font-weight:400;">(VAT포함 ${fmtWon(Math.round(p*1.1))} · ${escapeHtml(m.lot)} · ${escapeHtml(m.barcode)})</span></div>
+            </div>`;
+        }).join("");
+      }
+
+      area.innerHTML = `
+        <div class="result-card">
+          <div class="result-title">${escapeHtml(first.desc)}</div>
+          <div class="price-row">
+            <span class="price-main">${fmtWon(price)}</span>
+            <span class="price-vat">VAT 별도 · 포함 ${fmtWon(vatIncl)}</span>
+          </div>
+          <div class="meta-grid">
+            <span>바코드: <b>${escapeHtml(first.barcode)}</b></span>
+            <span>로트: <b>${escapeHtml(first.lot || "-")}</b></span>
+            <span>수량: <b>${first.qty}개</b></span>
+            <span>분류: <b>${escapeHtml(first.cate || "-")}</b></span>
+          </div>
+          ${extraHtml}
+        </div>`;
+
+      addHistory(first);
+    }
+
+    function addHistory(item) {
+      history = [item, ...history.filter((h) => h.barcode !== item.barcode)].slice(0, 15);
+      $("historySection").classList.remove("hidden");
+      $("historyList").innerHTML = history.map((h, i) => `
+        <div class="history-item" data-idx="${i}">
+          <div style="min-width:0;">
+            <div class="name">${escapeHtml(h.desc)}</div>
+            <div class="sub">${escapeHtml(h.barcode)} · ${escapeHtml(h.lot)}</div>
+          </div>
+          <div class="val">${fmtWon(h.unitPrice || h.salesPrice)}</div>
+        </div>`).join("");
+      document.querySelectorAll(".history-item").forEach((el) => {
+        el.onclick = () => {
+          const h = history[Number(el.dataset.idx)];
+          if (h) renderMatches([h], h.barcode, false);
+        };
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function onBarcodeDetected(raw) {
+      const code = String(raw || "").trim();
+      if (!code) return;
+      const now = Date.now();
+      if (code === lastCode && now - lastCodeAt < 1800) return;
+
+      const exact = barcodeMap.get(code);
+      if (exact) {
+        lastCode = code;
+        lastCodeAt = now;
+        $("scanStatus").textContent = `인식됨: ${code}`;
+        renderMatches(exact, code, true);
+      } else {
+        // 오른쪽 Q코드 등은 조용히 상태만 표시하고 스캔 계속
+        $("scanStatus").textContent = `인식 중 (${code} - 미등록)`;
+      }
+    }
+
+    async function startCamera() {
+      stopCamera();
+      isScanning = true;
+      $("toggleCamBtn").textContent = "📷 스캔 일시정지";
+      $("toggleCamBtn").classList.add("active");
+
+      if ("BarcodeDetector" in window) {
+        try {
+          const formats = await BarcodeDetector.getSupportedFormats();
+          detector = new BarcodeDetector({ formats });
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          mediaStream = stream;
+          videoTrack = stream.getVideoTracks()[0];
+          const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+          if (caps.torch) $("torchBtn").classList.remove("hidden");
+
+          const video = $("camVideo");
+          video.srcObject = stream;
+          video.classList.remove("hidden");
+          $("reader").classList.add("hidden");
+          await video.play();
+          $("scanStatus").textContent = "바코드에 카메라를 대세요";
+
+          const loop = async () => {
+            if (!isScanning) return;
+            try {
+              if (video.readyState >= 2) {
+                const codes = await detector.detect(video);
+                if (codes && codes.length > 0) {
+                  for (const c of codes) {
+                    if (barcodeMap.has(c.rawValue)) {
+                      onBarcodeDetected(c.rawValue);
+                      break;
+                    }
+                  }
+                  if (!codes.some((c) => barcodeMap.has(c.rawValue))) {
+                    onBarcodeDetected(codes[0].rawValue);
+                  }
+                }
+              }
+            } catch (_) {}
+            rafId = requestAnimationFrame(loop);
+          };
+          rafId = requestAnimationFrame(loop);
+          return;
+        } catch (err) {
+          console.warn("BarcodeDetector fallback:", err);
+        }
+      }
+
+      // Fallback: html5-qrcode
+      try {
+        $("camVideo").classList.add("hidden");
+        $("reader").classList.remove("hidden");
+        html5Qr = new Html5Qrcode("reader");
+        await html5Qr.start(
+          { facingMode: "environment" },
+          { fps: 12, qrbox: { width: 260, height: 140 } },
+          (decodedText) => onBarcodeDetected(decodedText),
+          () => {}
+        );
+        $("scanStatus").textContent = "바코드에 카메라를 대세요";
+      } catch (e) {
+        $("scanStatus").textContent = "카메라 권한이 필요합니다 (HTTPS 환경)";
+      }
+    }
+
+    async function stopCamera() {
+      isScanning = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+        videoTrack = null;
+      }
+      if (html5Qr) {
+        try { await html5Qr.stop(); } catch (_) {}
+        html5Qr = null;
+      }
+      $("torchBtn").classList.add("hidden");
+      torchOn = false;
+    }
+
+    function showScannerUI() {
+      $("setupSection").classList.add("hidden");
+      $("scannerSection").classList.remove("hidden");
+    }
+
+    function manualSearch() {
+      const q = $("manualInput").value.trim().toLowerCase();
+      if (!q) return;
+      const exact = barcodeMap.get($("manualInput").value.trim());
+      if (exact) {
+        renderMatches(exact, q, false);
+        return;
+      }
+      const hits = items.filter((it) =>
+        it.barcode.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q)
+      );
+      renderMatches(hits, q, false);
+    }
+
+    $("uploadBtn").onclick = () => $("excelInput").click();
+    $("setupUploadBtn").onclick = () => $("excelInput").click();
+    $("excelInput").onchange = (e) => handleFile(e.target.files[0]);
+
+    $("toggleCamBtn").onclick = () => {
+      if (isScanning) {
+        stopCamera();
+        $("toggleCamBtn").textContent = "▶ 스캔 다시 시작";
+        $("toggleCamBtn").classList.remove("active");
+        $("scanStatus").textContent = "일시정지됨";
+      } else {
+        startCamera();
+      }
+    };
+
+    $("torchBtn").onclick = async () => {
+      if (!videoTrack) return;
+      torchOn = !torchOn;
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+        $("torchBtn").classList.toggle("active", torchOn);
+      } catch (_) {}
+    };
+
+    $("manualBtn").onclick = manualSearch;
+    $("manualInput").onkeydown = (e) => { if (e.key === "Enter") manualSearch(); };
+    $("clearHistoryBtn").onclick = () => {
+      history = [];
+      $("historyList").innerHTML = "";
+      $("historySection").classList.add("hidden");
+    };
+
+
+    (async function init() {
+      const saved = await loadItemsFromIDB();
+      if (saved && saved.length) {
+        buildIndex(saved);
+        showScannerUI();
+        startCamera();
+      } else if (typeof EMBEDDED_ITEMS !== "undefined" && EMBEDDED_ITEMS.length) {
+        buildIndex(EMBEDDED_ITEMS);
+        showScannerUI();
+        startCamera();
+      }
+    })();
+  </script>
+</body>
+</html>
