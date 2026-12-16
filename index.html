@@ -161,15 +161,60 @@
     }
     .scan-status {
       position: absolute;
-      bottom: 10px;
+      top: 8px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.82);
       color: #e2e8f0;
-      font-size: 12px;
-      padding: 5px 12px;
+      font-size: 11px;
+      padding: 4px 10px;
       border-radius: 999px;
       white-space: nowrap;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cam-overlay-info {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      backdrop-filter: blur(4px);
+    }
+    .cam-overlay-info.hidden { display: none; }
+    .cam-overlay-info.not-found {
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+    .cam-overlay-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .cam-overlay-price {
+      font-size: 15px;
+      font-weight: 800;
+      color: #4ade80;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .cam-overlay-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: #cbd5e1;
     }
     .cam-controls {
       display: flex;
@@ -402,8 +447,9 @@
         <video id="camVideo" playsinline muted class="hidden"></video>
         <div id="reader" class="hidden"></div>
         <div id="scanGuide" class="scan-guide">
-          <div class="scan-frame"><div class="scan-line"></div></div>
           <div id="scanStatus" class="scan-status">카메라 시작 대기 중...</div>
+          <div class="scan-frame"><div class="scan-line"></div></div>
+          <div id="camOverlay" class="cam-overlay-info hidden"></div>
         </div>
       </div>
 
@@ -668,7 +714,12 @@
 
     function renderMatches(matches, queryLabel, isScan = false) {
       const area = $("resultArea");
+      const overlay = $("camOverlay");
       if (!matches || matches.length === 0) {
+        if (overlay) {
+          overlay.className = "cam-overlay-info not-found";
+          overlay.innerHTML = `<div class="cam-overlay-name">미등록 바코드: ${escapeHtml(queryLabel)}</div>`;
+        }
         area.innerHTML = `
           <div class="result-card not-found">
             <div class="result-title">엑셀에 없는 바코드/검색어</div>
@@ -685,6 +736,16 @@
       const price = first.unitPrice || first.salesPrice;
       const vatIncl = Math.round(price * 1.1);
       const isChecked = checkedSet.has(first.barcode);
+
+      if (overlay) {
+        overlay.className = "cam-overlay-info";
+        overlay.innerHTML = `
+          <div class="cam-overlay-name">${escapeHtml(first.desc)}</div>
+          <div class="cam-overlay-price">
+            <span>${fmtWon(price)}</span>
+            <span class="cam-overlay-sub">부가세 별도 · 포함 ${fmtWon(vatIncl)} · ${escapeHtml(first.lot)}</span>
+          </div>`;
+      }
 
       let extraHtml = "";
       if (matches.length > 1) {
