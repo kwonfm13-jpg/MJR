@@ -139,11 +139,11 @@
       justify-content: center;
     }
     .scan-frame {
-      width: 72%;
-      height: 24%;
+      width: 78%;
+      height: 44%;
       border: 2px solid rgba(74, 222, 128, 0.9);
-      border-radius: 10px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
       position: relative;
     }
     .scan-line {
@@ -931,7 +931,7 @@
         html5Qr = new Html5Qrcode("reader");
         await html5Qr.start(
           { facingMode: "environment" },
-          { fps: 12, qrbox: { width: 240, height: 85 } },
+          { fps: 12, qrbox: { width: 260, height: 140 } },
           (decodedText) => onBarcodeDetected(decodedText),
           () => {}
         );
