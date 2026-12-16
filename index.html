@@ -139,11 +139,11 @@
       justify-content: center;
     }
     .scan-frame {
-      width: 78%;
-      height: 44%;
-      border: 2px solid rgba(74, 222, 128, 0.85);
-      border-radius: 12px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+      width: 72%;
+      height: 24%;
+      border: 2px solid rgba(74, 222, 128, 0.9);
+      border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
       position: relative;
     }
     .scan-line {
@@ -773,6 +773,7 @@
     async function onBarcodeDetected(raw) {
       const code = String(raw || "").trim();
       if (!code) return;
+      if (/^Q\d{6,}/i.test(code)) return;
       const now = Date.now();
       if (code === lastCode && now - lastCodeAt < 1800) return;
 
@@ -814,20 +815,42 @@
           await video.play();
           $("scanStatus").textContent = "바코드에 카메라를 대세요";
 
+          const roiCanvas = document.createElement("canvas");
+          const roiCtx = roiCanvas.getContext("2d", { willReadFrequently: true });
+
           const loop = async () => {
             if (!isScanning) return;
             try {
-              if (video.readyState >= 2) {
-                const codes = await detector.detect(video);
-                if (codes && codes.length > 0) {
-                  for (const c of codes) {
-                    if (barcodeMap.has(c.rawValue)) {
-                      onBarcodeDetected(c.rawValue);
-                      break;
+              if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+                const vw = video.videoWidth;
+                const vh = video.videoHeight;
+                const box = $("camVideo").getBoundingClientRect();
+                const frame = document.querySelector(".scan-frame").getBoundingClientRect();
+                let sx = 0, sy = 0, sw = vw, sh = vh;
+                if (box.width > 0 && box.height > 0 && frame.width > 0 && frame.height > 0) {
+                  const scale = Math.max(box.width / vw, box.height / vh);
+                  const dispW = vw * scale;
+                  const dispH = vh * scale;
+                  const offX = (box.width - dispW) / 2;
+                  const offY = (box.height - dispH) / 2;
+                  sx = Math.max(0, Math.floor(((frame.left - box.left) - offX) / scale));
+                  sy = Math.max(0, Math.floor(((frame.top - box.top) - offY) / scale));
+                  sw = Math.min(vw - sx, Math.ceil(frame.width / scale));
+                  sh = Math.min(vh - sy, Math.ceil(frame.height / scale));
+                }
+                if (sw > 20 && sh > 20) {
+                  roiCanvas.width = sw;
+                  roiCanvas.height = sh;
+                  roiCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+                  const codes = await detector.detect(roiCanvas);
+                  if (codes && codes.length > 0) {
+                    const valid = codes.filter((c) => !/^Q\d{6,}/i.test(String(c.rawValue || "").trim()));
+                    const matched = valid.find((c) => barcodeMap.has(String(c.rawValue || "").trim()));
+                    if (matched) {
+                      onBarcodeDetected(matched.rawValue);
+                    } else if (valid.length > 0) {
+                      onBarcodeDetected(valid[0].rawValue);
                     }
-                  }
-                  if (!codes.some((c) => barcodeMap.has(c.rawValue))) {
-                    onBarcodeDetected(codes[0].rawValue);
                   }
                 }
               }
@@ -847,7 +870,7 @@
         html5Qr = new Html5Qrcode("reader");
         await html5Qr.start(
           { facingMode: "environment" },
-          { fps: 12, qrbox: { width: 260, height: 140 } },
+          { fps: 12, qrbox: { width: 240, height: 85 } },
           (decodedText) => onBarcodeDetected(decodedText),
           () => {}
         );
